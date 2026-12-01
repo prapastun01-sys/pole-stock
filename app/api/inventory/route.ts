@@ -150,14 +150,17 @@ async function build(sg: Signers) {
       ws.mergeCells(tot.number, 4, tot.number, 7);
       tot.getCell(9).value = "รวม"; tot.getCell(9).font = font(true);
       tot.getCell(10).value = sub; tot.getCell(10).font = font(true);
-      if (bi === sh.blocks.length - 1) {
+      // รวมทั้งหมด แยกตามแบทช์: N (เสาใหม่) และ R (เสารื้อถอน) ไม่นำมารวมกัน — แสดงที่กองสุดท้ายของแต่ละแบทช์
+      if (bi === sh.blocks.length - 1 || sh.blocks[bi + 1].batch !== b.batch) {
+        const same = sh.blocks.filter((x: InvBlock) => x.batch === b.batch);
+        const sum = same.reduce((a: number, x: InvBlock) => a + x.total, 0);
         const all = ws.addRow([]); all.height = ROW_H;
         for (let c = 1; c <= NC; c++) cell(all, c, null);
         ws.mergeCells(all.number, 4, all.number, 7);
-        const e = all.getCell(8); e.value = "รวมทั้งหมด"; e.font = font(true); e.alignment = { horizontal: "center", vertical: "middle", shrinkToFit: true };
+        const e = all.getCell(8); e.value = `รวมทั้งหมด ${b.batch}`; e.font = font(true); e.alignment = { horizontal: "center", vertical: "middle", shrinkToFit: true };
         ws.mergeCells(all.number, 9, all.number, 11);
         const t = all.getCell(9);
-        t.value = sh.blocks.length > 1 ? `${sh.blocks.map((x: InvBlock) => x.total).join(" + ")} = ${sh.total}` : String(sh.total);
+        t.value = same.length > 1 ? `${same.map((x: InvBlock) => x.total).join(" + ")} = ${sum}` : String(sum);
         t.font = font(true); t.alignment = { horizontal: "left", vertical: "middle", wrapText: true, indent: 1 };
         all.height = ROW_H * Math.max(1, Math.ceil(String(t.value).length / 55));
       }
