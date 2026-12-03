@@ -83,12 +83,8 @@ export function buildInventory(sites: InvSite[], sizes: InvSize[], poles: InvPol
         for (const p of ps) { const t = p.tier ?? 0; if (!tiers.has(t)) tiers.set(t, []); tiers.get(t)!.push(p); }
         const rows: InvRow[] = Array.from(tiers.keys()).sort((a, b) => (a === 0 ? 1 : b === 0 ? -1 : b - a)).flatMap((t) => {
           const list = tiers.get(t)!.sort((a, b) => (a.pos ?? 1e9) - (b.pos ?? 1e9) || nat(a.pole_no, b.pole_no));
-          const out: InvRow[] = [];
-          for (let i = 0; i < list.length; i += 12) {
-            const part = list.slice(i, i + 12);
-            out.push({ nos: part.map((x) => x.pole_no).join(", "), count: part.length });
-          }
-          return out;
+          // 1 ชั้น = 1 แถว เรียงซ้าย → ขวาตามผังกอง (ไม่ตัดแถวทุก 12 ต้น)
+          return [{ nos: list.map((x) => x.pole_no).join(", "), count: list.length }];
         });
         blocks.push({ seq: 0, code: mat.code, item: mat.item, point: s.name, batch, siteId: s.id, rows, total: ps.length });
       }
