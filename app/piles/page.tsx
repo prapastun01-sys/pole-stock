@@ -55,7 +55,7 @@ export default async function Piles({ searchParams }: { searchParams: { all?: st
         {list.map((g) => {
           const sz = Array.from(g.sizes.entries()).filter(([, v]) => showAll || v.avail > 0).sort((a, b) => a[1].sort - b[1].sort);
           const avail = sz.reduce((x, [, v]) => x + v.avail, 0);
-          const sumNew = sz.reduce((x, [, v]) => x + v.nw, 0), sumDis = sz.reduce((x, [, v]) => x + v.dis, 0);
+          const hasOther = sz.some(([, v]) => v.other > 0);
           return (
             <Link key={g.name} href={`/piles/point?name=${encodeURIComponent(g.name)}${showAll ? "&all=1" : ""}`} className="card block hover:border-brand">
               <div className="flex items-start justify-between gap-2">
@@ -66,19 +66,24 @@ export default async function Piles({ searchParams }: { searchParams: { all?: st
                 <div className="text-right">
                   <div className="text-2xl font-bold text-emerald-600">{avail}</div>
                   <div className="text-xs text-slate-400">ต้นคงเหลือ</div>
-                  {(sumNew > 0 || sumDis > 0) && <div className="mt-0.5 text-xs"><span className="font-semibold text-emerald-700">ใหม่ {sumNew}</span> · <span className="font-semibold text-orange-600">รื้อถอน {sumDis}</span></div>}
                 </div>
               </div>
-              <div className="mt-2 space-y-1">
+              <ul className="mt-3 space-y-0.5">
+                <li className="flex items-baseline gap-3 text-xs text-slate-500">
+                  <span className="flex-1" />
+                  <span className="w-20 whitespace-nowrap text-right">เสาใหม่</span>
+                  <span className="w-20 whitespace-nowrap text-right">เสารื้อถอน</span>
+                  {hasOther && <span className="w-14 text-right">อื่นๆ</span>}
+                </li>
                 {sz.map(([n, v]) => (
-                  <div key={n} className="flex flex-wrap items-center gap-1.5 text-sm">
-                    <span className="min-w-[5.5rem] font-medium">{n}</span>
-                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-emerald-800">ใหม่ <b>{v.nw}</b></span>
-                    <span className={`rounded-full px-2.5 py-0.5 ${v.dis > 0 ? "bg-orange-100 text-orange-700" : "bg-slate-100 text-slate-400"}`}>รื้อถอน <b>{v.dis}</b></span>
-                    {v.other > 0 && <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-600">อื่นๆ <b>{v.other}</b></span>}
-                  </div>
+                  <li key={n} className="flex items-baseline gap-3">
+                    <span className="flex-1 font-medium">{n}</span>
+                    <span className="w-20 whitespace-nowrap text-right"><b className={`text-xl ${v.nw ? "text-emerald-600" : "text-slate-300"}`}>{v.nw.toLocaleString()}</b> <span className="text-xs text-slate-500">ต้น</span></span>
+                    <span className="w-20 whitespace-nowrap text-right"><b className={`text-xl ${v.dis ? "text-orange-600" : "text-slate-300"}`}>{v.dis.toLocaleString()}</b> <span className="text-xs text-slate-500">ต้น</span></span>
+                    {hasOther && <span className="w-14 text-right"><b className="text-lg text-slate-600">{v.other.toLocaleString()}</b></span>}
+                  </li>
                 ))}
-              </div>
+              </ul>
             </Link>
           );
         })}
