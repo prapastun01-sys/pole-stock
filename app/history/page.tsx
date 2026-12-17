@@ -71,7 +71,8 @@ export default async function History({ searchParams }: { searchParams: SP }) {
   }
   full.sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at));
 
-  const { data: acc } = await s.from("accessories").select("id,code,name").eq("active", true).order("sort_order").order("code");
+  const { data: acc0 } = await s.from("accessories").select("id,code,name").eq("active", true).order("code");
+  const acc = ((acc0 || []) as any[]).sort((a: any, b: any) => String(a.code).localeCompare(String(b.code), "en", { numeric: true }));
 
   const href = (o: Partial<SP>) => {
     const m: Record<string, string> = { q, n: String(n), ...(showDone ? { show: "1" } : {}), ...Object.fromEntries(Object.entries(o).filter(([, v]) => v != null) as [string, string][]) };

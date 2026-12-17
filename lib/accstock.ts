@@ -31,7 +31,7 @@ export async function computeAccStock(): Promise<AccStock> {
     s.from("accessories").select("code,name,sort_order").eq("active", true).order("sort_order").order("code"),
     s.from("areas").select("id,name,sort_order").order("sort_order").order("name"),
   ]);
-  const accs = (accQ.data || []) as any[];
+  const accs = ((accQ.data || []) as any[]).sort((a: any, b: any) => String(a.code).localeCompare(String(b.code), "en", { numeric: true }));
   const allAreas = (areaQ.data || []) as any[];
   const areas: { id: string; name: string }[] = ANCHOR_AREA_NAMES.map((n: string) => allAreas.find((a) => a.name === n)).filter(Boolean).map((a: any) => ({ id: a.id as string, name: a.name as string }));
 

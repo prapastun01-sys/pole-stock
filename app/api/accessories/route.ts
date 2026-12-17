@@ -4,7 +4,7 @@ import { db } from "@/lib/supabase";
 export async function GET() {
   const { data, error } = await db().from("accessories").select("id,code,name").eq("active", true).order("sort_order").order("code");
   if (error) return NextResponse.json({ error: error.message + " (ต้องรัน migration_008_accessories.sql)" }, { status: 500 });
-  return NextResponse.json({ accessories: data });
+  return NextResponse.json({ accessories: ((data || []) as any[]).sort((a: any, b: any) => String(a.code).localeCompare(String(b.code), "en", { numeric: true })) });
 }
 
 // เพิ่มรายการอุปกรณ์ใหม่ {code, name}
