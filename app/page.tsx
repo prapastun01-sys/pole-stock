@@ -1,5 +1,6 @@
 import { db } from "@/lib/supabase";
 import AreaAdd from "@/components/AreaAdd";
+import { computeAccStock } from "@/lib/accstock";
 
 export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
@@ -8,6 +9,8 @@ export const revalidate = 0;
 // หน้าแรก: เลือกพื้นที่ (นครพนม / ธาตุพนม / นาแก / บ้านแพง ...) แล้วเข้าไปใช้เมนูของพื้นที่นั้น
 export default async function Home() {
   const s = db();
+  let accN = 0, accR = 0, accCnt = 0;
+  try { const st = await computeAccStock(); accCnt = st.rows.length; for (const r of st.rows) { accN += r.N.balance; accR += r.R.balance; } } catch { /* ยังไม่ได้รัน migration */ }
   const [areasQ, sitesQ, stockQ, kindQ, sizesQ] = await Promise.all([
     s.from("areas").select("id,name").order("sort_order").order("name"),
     s.from("sites").select("id,name,area_id,lat,lng"),
@@ -136,6 +139,14 @@ export default async function Home() {
         {(areasQ.data || []).map((a: any) => card(a.id, a.id, a.name, sites.filter((x) => x.area_id === a.id)))}
         {noArea.length > 0 && card("none", "none", "ยังไม่ระบุพื้นที่", noArea, "❔")}
         {card("all", "all", "ดูทุกพื้นที่", sites, "🗂")}
+        <a href="/accessories" className="card block transition hover:border-brand hover:shadow-md">
+          <div className="text-lg font-bold text-brand">🧰 ยอดอุปกรณ์เสริม</div>
+          <div className="mt-1 text-sm text-slate-500">ยอดคงเหลืออุปกรณ์เสริม {accCnt} รายการ · เพิ่มยอดรับเข้า</div>
+          <div className="mt-3 flex gap-5">
+            <div className="text-3xl font-bold text-emerald-600">{accN.toLocaleString()}<span className="ml-1 text-sm font-normal text-slate-500">N ใหม่</span></div>
+            <div className="text-3xl font-bold text-orange-500">{accR.toLocaleString()}<span className="ml-1 text-sm font-normal text-slate-500">R รื้อถอน</span></div>
+          </div>
+        </a>
         <a href="/map" className="card block transition hover:border-brand hover:shadow-md">
           <div className="text-lg font-bold text-brand">🗺 แผนที่</div>
           <div className="mt-1 text-sm text-slate-500">ดูจุดกองหมอนทั้งหมดที่ลงพิกัดไว้บนแผนที่</div>
