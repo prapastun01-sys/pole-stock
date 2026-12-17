@@ -10,7 +10,8 @@ export const revalidate = 0;
 export default async function Home() {
   const s = db();
   let accN = 0, accR = 0, accCnt = 0;
-  try { const st = await computeAccStock(); accCnt = st.rows.length; for (const r of st.rows) { accN += r.N.balance; accR += r.R.balance; } } catch { /* ยังไม่ได้รัน migration */ }
+  let accRows: { code: string; name: string; N: number; R: number }[] = [];
+  try { const st = await computeAccStock(); accCnt = st.rows.length; accRows = st.rows.map((r) => ({ code: r.code, name: r.name, N: r.N.balance, R: r.R.balance })); for (const r of st.rows) { accN += r.N.balance; accR += r.R.balance; } } catch { /* ยังไม่ได้รัน migration */ }
   const [areasQ, sitesQ, stockQ, kindQ, sizesQ] = await Promise.all([
     s.from("areas").select("id,name").order("sort_order").order("name"),
     s.from("sites").select("id,name,area_id,lat,lng"),
@@ -146,6 +147,20 @@ export default async function Home() {
             <div className="text-3xl font-bold text-emerald-600">{accN.toLocaleString()}<span className="ml-1 text-sm font-normal text-slate-500">N ใหม่</span></div>
             <div className="text-3xl font-bold text-orange-500">{accR.toLocaleString()}<span className="ml-1 text-sm font-normal text-slate-500">R รื้อถอน</span></div>
           </div>
+          {accRows.length > 0 && (
+            <table className="mt-3 w-full text-xs">
+              <thead><tr className="border-b text-slate-500"><th className="py-1 text-left font-medium">รายการ</th><th className="w-16 py-1 text-right font-medium">N</th><th className="w-16 py-1 text-right font-medium">R</th></tr></thead>
+              <tbody>
+                {accRows.map((r) => (
+                  <tr key={r.code} className="border-b border-slate-100 last:border-0">
+                    <td className="py-1 pr-2"><span className="font-mono text-slate-500">{r.code}</span> <span className="text-slate-700">{r.name}</span></td>
+                    <td className={`py-1 text-right font-semibold ${r.N < 0 ? "text-red-600" : "text-emerald-700"}`}>{r.N.toLocaleString()}</td>
+                    <td className={`py-1 text-right font-semibold ${r.R < 0 ? "text-red-600" : "text-orange-600"}`}>{r.R.toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </a>
         <a href="/map" className="card block transition hover:border-brand hover:shadow-md">
           <div className="text-lg font-bold text-brand">🗺 แผนที่</div>
