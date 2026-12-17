@@ -41,12 +41,14 @@ export default function Withdraw() {
   const [doneId, setDoneId] = useState<string | null>(null);
 
   const [accessories, setAccessories] = useState<any[]>([]);
+  const [accStock, setAccStock] = useState<any[]>([]);
+  const [scopeArea, setScopeArea] = useState<string | null>(null);
   const [items, setItems] = useState<Item[]>([]);
-  useEffect(() => { api("/api/accessories").then((j) => setAccessories(j.accessories)).catch(() => {}); }, []);
+  useEffect(() => { api("/api/accessories").then((j) => setAccessories(j.accessories)).catch(() => {}); api("/api/acc-stock").then((j) => setAccStock(j.rows || [])).catch(() => {}); }, []);
   const [stock, setStock] = useState<any[]>([]);
   const [kindStock, setKindStock] = useState<any[]>([]);
   const [pointName, setPointName] = useState("");
-  const loadMaster = () => api("/api/master").then((j) => { setSites(j.sites); setSizes(j.sizes); setStock(j.stock || []); setKindStock(j.kinds || []); }).catch((e) => setMsg("❌ " + e.message));
+  const loadMaster = () => api("/api/master").then((j) => { setSites(j.sites); setSizes(j.sizes); setStock(j.stock || []); setKindStock(j.kinds || []); setScopeArea(j.area?.id || null); }).catch((e) => setMsg("❌ " + e.message));
   useEffect(() => { loadMaster(); /* eslint-disable-next-line */ }, []);
 
   // ยอดใช้ได้ต่อกอง (กรองตามขนาดที่ติ๊ก)
@@ -446,7 +448,7 @@ export default function Withdraw() {
 
       <section className="card space-y-2">
         <label className="label !mb-0">10) อุปกรณ์เสริม <span className="text-slate-400">(ติ๊กได้หลายรายการ ใส่จำนวนต่อรายการ · ไม่เบิกก็ข้ามได้)</span></label>
-        <ItemsPicker accessories={accessories} value={items} onChange={setItems} />
+        <ItemsPicker accessories={accessories} value={items} onChange={setItems} stock={accStock} areaId={sites.find((x) => siteIds.includes(x.id))?.area_id || scopeArea} />
       </section>
 
       <section className="card space-y-4">

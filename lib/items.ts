@@ -1,4 +1,9 @@
-export type Item = { code: string; name: string; qty: number; detail?: string };
+export type AccKind = "N" | "R"; // N = ใหม่, R = รื้อถอน
+export type Item = { code: string; name: string; qty: number; detail?: string; kind?: AccKind };
+
+// อุปกรณ์ที่แยกยอดตามพื้นที่ (รายการอื่นใช้ยอดรวมทุกพื้นที่)
+export const ANCHOR_CODE = "1-00-004-0001";
+export const ANCHOR_AREA_NAMES = ["นครพนม", "ธาตุพนม", "นาแก", "บ้านแพง"];
 
 // ตรวจ/ทำความสะอาดรายการอุปกรณ์จาก client (ใช้ใน API)
 export function cleanItems(v: any): { items: Item[]; error?: string } {
@@ -8,7 +13,7 @@ export function cleanItems(v: any): { items: Item[]; error?: string } {
   for (const x of v) {
     const qty = Math.floor(Number(x?.qty));
     if (!(qty > 0)) return { items: [], error: `กรุณาใส่จำนวนของอุปกรณ์ ${x?.code || ""}` };
-    items.push({ code: String(x.code || "").trim(), name: String(x.name || "").trim(), qty, detail: String(x.detail || "").trim() || undefined });
+    items.push({ code: String(x.code || "").trim(), name: String(x.name || "").trim(), qty, detail: String(x.detail || "").trim() || undefined, kind: x?.kind === "R" ? "R" : "N" });
   }
   return { items };
 }

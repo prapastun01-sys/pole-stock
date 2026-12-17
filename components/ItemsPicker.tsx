@@ -2,12 +2,13 @@
 import { useState } from "react";
 import { api } from "@/lib/client";
 import { notify } from "@/lib/status";
-import type { Item } from "@/lib/items";
+import { ANCHOR_CODE, type Item } from "@/lib/items";
+import type { AccRow } from "@/lib/accstock";
 
 type Acc = { id?: string; code: string; name: string };
 
 // เลือกอุปกรณ์เสริมได้หลายรายการ ใส่จำนวนและรายละเอียดต่อรายการ + เพิ่มรายการใหม่ได้
-export default function ItemsPicker({ accessories, value, onChange }: { accessories: Acc[]; value: Item[]; onChange: (v: Item[]) => void }) {
+export default function ItemsPicker({ accessories, value, onChange, stock, areaId }: { accessories: Acc[]; value: Item[]; onChange: (v: Item[]) => void; stock?: AccRow[]; areaId?: string | null }) {
   const [extra, setExtra] = useState<Acc[]>([]);
   const [adding, setAdding] = useState(false);
   const [nc, setNc] = useState(""); const [nn, setNn] = useState("");
@@ -17,7 +18,7 @@ export default function ItemsPicker({ accessories, value, onChange }: { accessor
   const list: Acc[] = [...base, ...value.filter((v) => !base.some((b) => b.code === v.code)).map((v) => ({ code: v.code, name: v.name }))];
   const get = (code: string) => value.find((v) => v.code === code);
 
-  const toggle = (a: Acc) => onChange(get(a.code) ? value.filter((v) => v.code !== a.code) : [...value, { code: a.code, name: a.name, qty: 1 }]);
+  const toggle = (a: Acc) => onChange(get(a.code) ? value.filter((v) => v.code !== a.code) : [...value, { code: a.code, name: a.name, qty: 1, kind: "N" }]);
   const patch = (code: string, p: Partial<Item>) => onChange(value.map((v) => (v.code === code ? { ...v, ...p } : v)));
 
   async function add() {
@@ -26,7 +27,7 @@ export default function ItemsPicker({ accessories, value, onChange }: { accessor
     try {
       const j = await api("/api/accessories", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: nc, name: nn }) });
       setExtra((x) => [...x, j.accessory]);
-      onChange([...value, { code: j.accessory.code, name: j.accessory.name, qty: 1 }]);
+      onChange([...value, { code: j.accessory.code, name: j.accessory.name, qty: 1, kind: "N" }]);
       setNc(""); setNn(""); setAdding(false);
       notify("✅ เพิ่มรายการอุปกรณ์แล้ว");
     } catch (e: any) { notify("❌ " + e.message); }
@@ -48,7 +49,22 @@ export default function ItemsPicker({ accessories, value, onChange }: { accessor
                   <label className="flex items-center gap-1.5 text-sm">จำนวน
                     <input className="input !w-20 !py-1.5" inputMode="numeric" value={it.qty || ""} onChange={(e) => patch(a.code, { qty: Number(e.target.value.replace(/\D/g, "")) || 0 })} />
                   </label>
+                  <div className="flex overflow-hidden rounded-lg border border-slate-300 text-sm font-semibold">
+                    {(["N", "R"] as const).map((k) => (
+                      <button key={k} type="button" onClick={() => patch(a.code, { kind: k })}
+                        className={`px-3 py-1.5 ${(it.kind || "N") === k ? (k === "N" ? "bg-emerald-600 text-white" : "bg-orange-500 text-white") : "bg-white text-slate-500"}`}>{k === "N" ? "N ใหม่" : "R รื้อถอน"}</button>
+                    ))}
+                  </div>
                   <input className="input !py-1.5 min-w-40 flex-1" placeholder="รายละเอียดเพิ่มเติม (ถ้ามี)" value={it.detail || ""} onChange={(e) => patch(a.code, { detail: e.target.value })} />
+                  {(() => {
+                    const row = stock?.find((r) => r.code === a.code);
+                    if (!row) return null;
+                    const k = (it.kind || "N") as "N" | "R";
+                    const c = a.code === ANCHOR_CODE ? row.byArea?.find((x) => x.areaId === areaId)?.[k] : row[k];
+                    if (!c) return a.code === ANCHOR_CODE ? <p className="w-full text-xs text-slate-400">เลือกกอง/พื้นที่ก่อน จึงจะเห็นยอดคงเหลือของรายการนี้</p> : null;
+                    const over = it.qty > c.balance;
+                    return <p className={`w-full text-xs ${over ? "font-semibold text-red-600" : "text-slate-500"}`}>คงเหลือ {k}: <b>{c.balance.toLocaleString()}</b>{a.code === ANCHOR_CODE ? " (ในพื้นที่นี้)" : ""}{over ? " — เบิกเกินยอดคงเหลือ" : ""}</p>;
+                  })()}
                 </div>
               )}
             </div>
