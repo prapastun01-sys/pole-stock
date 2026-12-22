@@ -7,6 +7,8 @@ import PhotoPicker from "@/components/PhotoPicker";
 import SizePicker from "@/components/SizePicker";
 import { KINDS } from "@/lib/kinds";
 import { useStatus } from "@/lib/status";
+import SourceFields from "@/components/SourceFields";
+import { EMPTY_SOURCE, type Source } from "@/lib/source";
 
 /**
  * วิธีกรอก (2 โหมด)
@@ -78,6 +80,7 @@ export default function NewPoles() {
   const [siteId, setSiteId] = useState("");
   const [sizeId, setSizeId] = useState("");
   const [kind, setKind] = useState("new");
+  const [source, setSource] = useState<Source>(EMPTY_SOURCE);
   const [existing, setExisting] = useState<Record<number, number>>({}); // ชั้น → จำนวนเสาเดิม
   const [mode, setMode] = useState<"paste" | "tier">("paste");
   const [pasteText, setPasteText] = useState("");
@@ -139,10 +142,10 @@ export default function NewPoles() {
       setMsg("กำลังบันทึกเสา...");
       const r = await api("/api/poles", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ site_id: siteId, size_id: sizeId, kind, photo_url: photo?.url, photo_id: photo?.id, tiers: parsed }),
+        body: JSON.stringify({ site_id: siteId, size_id: sizeId, kind, source: kind !== "new" ? source : undefined, photo_url: photo?.url, photo_id: photo?.id, tiers: parsed }),
       });
       setMsg(`✅ บันทึกเสา ${r.count} ต้นเรียบร้อย`);
-      setPhotos([]); setPasteText("");
+      setPhotos([]); setPasteText(""); setSource(EMPTY_SOURCE);
       await loadExisting(siteId);
     } catch (e: any) { setMsg("❌ " + e.message); }
     setBusy(false);
@@ -187,6 +190,12 @@ export default function NewPoles() {
             ))}
           </div>
         </div>
+        {kind !== "new" && (
+          <div className="rounded-xl border border-orange-200 bg-orange-50 p-3">
+            <div className="mb-2 text-sm font-semibold text-orange-800">ที่มาของ{KINDS.find((k) => k.v === kind)?.label} (กรอกภายหลังได้ที่หน้าผังกอง)</div>
+            <SourceFields value={source} onChange={setSource} />
+          </div>
+        )}
       </div>
 
       <div className="card space-y-3">

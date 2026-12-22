@@ -7,15 +7,19 @@ import PilePhotosView from "@/components/PilePhotosView";
 import DeletePileButton from "@/components/DeletePileButton";
 import StackView from "@/components/StackView";
 import KindButton from "@/components/KindButton";
+import SourceGroups from "@/components/SourceGroups";
+import { fetchSourceGroups } from "@/lib/source";
+import { KINDS, KIND_VALUES } from "@/lib/kinds";
 
 export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
 export const revalidate = 0;
 
 // ระดับ 2: จุดกองหมอนหนึ่งจุด → เลือกขนาดเสา → ผังของแต่ละกองที่ยังมีเสาขนาดนั้น
-export default async function Point({ searchParams }: { searchParams: { name?: string; size?: string; all?: string } }) {
+export default async function Point({ searchParams }: { searchParams: { name?: string; size?: string; all?: string; kind?: string } }) {
   const name = searchParams.name || "";
   const showAll = searchParams.all === "1";
+  const kind = KIND_VALUES.includes(searchParams.kind || "") ? (searchParams.kind as string) : "";
   const s = db();
 
   const { data: rawSites } = await scopedSites("id,name,zone,pile,label,lat,lng,note").eq("name", name);
@@ -43,21 +47,31 @@ export default async function Point({ searchParams }: { searchParams: { name?: s
 
   const sel = sizes.find((z) => z.id === searchParams.size) || sizes[0];
 
-  // กองที่มีเสาขนาดที่เลือก (ซ่อนกองที่หมดแล้ว)
+  // ยอดแยกตามประเภทเสา (ขนาดที่เลือก) สำหรับปุ่มกรองประเภท
+  const { data: kindRows } = await s.from("v_stock_kind").select("site_id,size_id,kind,total,available").in("site_id", ids);
+  const kr = ((kindRows || []) as any[]).filter((r) => sel && r.size_id === sel.id);
+  const kindCount = new Map<string, number>();
+  for (const r of kr) kindCount.set(r.kind, (kindCount.get(r.kind) || 0) + Number(showAll ? r.total : r.available));
+  const kindTabs = KINDS.filter((k) => (kindCount.get(k.v) || 0) > 0 || k.v === kind);
+
+  // กองที่มีเสาขนาดที่เลือก (ซ่อนกองที่หมดแล้ว) — ถ้าเลือกประเภทเสา แสดงเฉพาะกองที่มีเสาประเภทนั้น
   const piles = sel
     ? sites
         .map((site: any) => {
           const r = rows.find((x) => x.site_id === site.id && x.size_id === sel.id);
-          return { site, total: Number(r?.total || 0), avail: Number(r?.available || 0) };
+          const kk = kind ? kr.find((x) => x.site_id === site.id && x.kind === kind) : null;
+          return { site, total: kind ? Number(kk?.total || 0) : Number(r?.total || 0), avail: kind ? Number(kk?.available || 0) : Number(r?.available || 0) };
         })
         .filter((p) => p.total > 0 && (showAll || p.avail > 0))
     : [];
-  const [stacks, photos] = await Promise.all([
+  const [stacks0, photos, srcRes] = await Promise.all([
     Promise.all(piles.map((p) => fetchPoles(p.site.id, sel!.id))),
     pilePhotos(piles.map((p) => p.site.id)),
+    sel && piles.length ? fetchSourceGroups(piles.map((p) => p.site.id), { sizeId: sel.id, kind: kind && kind !== "new" ? kind : undefined }) : Promise.resolve({ groups: [], migrated: true }),
   ]);
+  const stacks = kind ? stacks0.map((st: any[]) => st.filter((x: any) => (x.kind || "new") === kind)) : stacks0;
 
-  const qs = (size?: string) => `/piles/point?name=${encodeURIComponent(name)}${size ? `&size=${size}` : ""}${showAll ? "&all=1" : ""}`;
+  const qs = (size?: string, k: string = kind) => `/piles/point?name=${encodeURIComponent(name)}${size ? `&size=${size}` : ""}${k ? `&kind=${k}` : ""}${showAll ? "&all=1" : ""}`;
   const totalAvail = allSizes.reduce((a, z) => a + z.avail, 0);
 
   return (
@@ -86,12 +100,26 @@ export default async function Point({ searchParams }: { searchParams: { name?: s
           {sizes.length === 0 && <p className="text-slate-500">เสาในจุดนี้หมดแล้ว</p>}
         </div>
         {hiddenSizes > 0 && !showAll && <p className="mt-2 text-xs text-slate-400">ซ่อนขนาดที่หมดแล้ว {hiddenSizes} ขนาด · <Link className="underline" href={`${qs(sel?.id)}&all=1`}>แสดงทั้งหมด</Link></p>}
-        {showAll && <p className="mt-2 text-xs text-slate-400"><Link className="underline" href={`/piles/point?name=${encodeURIComponent(name)}${sel ? `&size=${sel.id}` : ""}`}>ซ่อนที่หมดแล้ว</Link></p>}
+        {showAll && <p className="mt-2 text-xs text-slate-400"><Link className="underline" href={`/piles/point?name=${encodeURIComponent(name)}${sel ? `&size=${sel.id}` : ""}${kind ? `&kind=${kind}` : ""}`}>ซ่อนที่หมดแล้ว</Link></p>}
       </section>
 
       {sel && (
+        <section className="card">
+          <h2 className="mb-2 font-semibold">เลือกประเภทเสา</h2>
+          <div className="flex flex-wrap gap-2">
+            <Link href={qs(sel.id, "")} className={`rounded-xl border px-4 py-2 ${!kind ? "border-brand bg-brand font-semibold text-white" : "border-slate-300 bg-white hover:border-brand"}`}>ทั้งหมด</Link>
+            {kindTabs.map((k) => (
+              <Link key={k.v} href={qs(sel.id, k.v)} className={`rounded-xl border px-4 py-2 ${kind === k.v ? "border-brand bg-brand font-semibold text-white" : "border-slate-300 bg-white hover:border-brand"}`}>
+                {k.label} <span className={kind === k.v ? "text-white/80" : "text-slate-400"}>· {kindCount.get(k.v) || 0} ต้น</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {sel && (
         <div className="space-y-3">
-          <h2 className="font-semibold">กองเสาขนาด {sel.name} <span className="text-sm font-normal text-slate-500">({piles.length} กอง · ชั้นบนอยู่บน, อ่านซ้าย → ขวา)</span></h2>
+          <h2 className="font-semibold">กองเสาขนาด {sel.name}{kind ? ` · ${KINDS.find((k) => k.v === kind)?.label}` : ""} <span className="text-sm font-normal text-slate-500">({piles.length} กอง · ชั้นบนอยู่บน, อ่านซ้าย → ขวา)</span></h2>
           {piles.map((p, i) => (
             <section key={p.site.id} className="card">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -110,6 +138,7 @@ export default async function Point({ searchParams }: { searchParams: { name?: s
                 return dep > 0 ? <div className="mb-3"><KindButton siteId={p.site.id} sizeId={sel!.id} count={dep} /></div> : null;
               })()}
               <StackView poles={stacks[i]} />
+              <SourceGroups groups={srcRes.groups.filter((g) => g.siteId === p.site.id)} migrated={srcRes.migrated} title="ที่มาของเสารื้อถอน / หมดอายุ / หัก" />
             </section>
           ))}
           {piles.length === 0 && <div className="card text-slate-500">ไม่มีกองที่มีเสาขนาดนี้เหลือ</div>}

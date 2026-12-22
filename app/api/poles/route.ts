@@ -47,6 +47,10 @@ export async function POST(req: Request) {
 
   const kind = b.kind || "new";
   if (!KIND_VALUES.includes(kind)) return NextResponse.json({ error: "ประเภทเสาไม่ถูกต้อง" }, { status: 400 });
+  const sx = b.source || {};
+  const tt = (v: any) => { const z = String(v ?? "").trim(); return z ? z : null; };
+  const srcCols = kind !== "new" && ["job", "wbs", "network", "doc", "note"].some((k) => tt(sx[k]))
+    ? { src_job: tt(sx.job), src_wbs: tt(sx.wbs), src_network: tt(sx.network), src_doc: tt(sx.doc), src_note: tt(sx.note) } : {};
   const tiers: { tier: number; nos: any[]; slots?: any[] }[] = Array.isArray(b.tiers) ? b.tiers : [];
   const s = db();
   const nextPos = new Map<number, number>();
@@ -79,7 +83,7 @@ export async function POST(req: Request) {
       rows.push({
         pole_no: no, tier, pos, layer: String(tier),
         site_id: b.site_id, size_id: b.size_id, kind,
-        photo_url: b.photo_url || null, photo_id: b.photo_id || null,
+        photo_url: b.photo_url || null, photo_id: b.photo_id || null, ...srcCols,
       });
     }
   }
@@ -94,6 +98,7 @@ export async function POST(req: Request) {
       const dups = (data || []).map((d) => d.pole_no).join(", ");
       return NextResponse.json({ error: `เลขเสาซ้ำกับที่มีอยู่แล้วในกองนี้: ${dups}${dups ? "" : " (ถ้ายังซ้ำกับกองอื่น ให้รัน migration_011_pole_no_per_pile.sql ใน Supabase)"}` }, { status: 409 });
     }
+    if (error.message.includes("src_")) return NextResponse.json({ error: "ยังไม่ได้รัน migration_015_pole_source.sql ใน Supabase (ที่มาของเสา)" }, { status: 500 });
     if (error.message.includes("tier") || error.message.includes("pos")) {
       return NextResponse.json({ error: "ฐานข้อมูลยังไม่ได้อัปเดต: กรุณารัน migration_003_stack_layout.sql ใน Supabase" }, { status: 500 });
     }

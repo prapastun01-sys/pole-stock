@@ -6,6 +6,8 @@ import DeletePileButton from "@/components/DeletePileButton";
 import PoleEditCell from "@/components/PoleEditCell";
 import AddTierForm from "@/components/AddTierForm";
 import PilePhotosView from "@/components/PilePhotosView";
+import SourceGroups from "@/components/SourceGroups";
+import { fetchSourceGroups } from "@/lib/source";
 
 export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
@@ -68,6 +70,7 @@ export default async function Pile({ params }: { params: { id: string } }) {
   const sizeNames = Array.from(new Set(poles.map((p) => p.pole_sizes?.name).filter(Boolean)));
   const avail = poles.filter((p) => p.status === "available").length;
   const phs = await pilePhotos([params.id]);
+  const srcRes = await fetchSourceGroups([params.id]);
 
   // ประวัติ: เพิ่มเสา (จัดกลุ่มตามวัน+ขนาด) + เบิกเสา
   const adds = new Map<string, { ts: string; size: string; n: number }>();
@@ -146,6 +149,13 @@ export default async function Pile({ params }: { params: { id: string } }) {
           return <AddTierForm siteId={params.id} sizes={Array.from(sz.entries()).map(([id, name]) => ({ id, name }))} maxTier={maxTier} />;
         })()}
       </section>
+
+      {(srcRes.groups.length > 0 || !srcRes.migrated) && (
+        <section className="card">
+          <h2 className="font-semibold">ที่มาของเสารื้อถอน / หมดอายุ / หัก</h2>
+          <SourceGroups groups={srcRes.groups} migrated={srcRes.migrated} title="" />
+        </section>
+      )}
 
       <section className="card">
         <h2 className="mb-2 font-semibold">ประวัติของกองนี้</h2>
