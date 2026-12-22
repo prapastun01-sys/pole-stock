@@ -8,7 +8,7 @@ type G = { site: string; size: string; nos: string[] };
 type P = { id: string; job_name: string; wbs?: string; network?: string; team?: string; responsible: string; when: string; moveDate: string; groups: G[]; items: any[]; nBefore: number; nAfter: number; nAcc: number };
 
 // ใบเบิกที่รออนุมัติ: ใส่รหัสอนุมัติเพื่ออนุมัติ → ไปหน้าประวัติ / หรือยกเลิกใบ (คืนเสา)
-export default function ApprovalCard({ p }: { p: P }) {
+export default function ApprovalCard({ p, selected, onToggle }: { p: P; selected?: boolean; onToggle?: () => void }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState("");
@@ -41,9 +41,10 @@ export default function ApprovalCard({ p }: { p: P }) {
   const row = (k: string, v?: string) => v ? <div><div className="text-xs text-slate-400">{k}</div><div>{v}</div></div> : null;
 
   return (
-    <div className="card space-y-3 border-amber-300">
+    <div className={`card space-y-3 ${selected ? "border-brand ring-2 ring-brand/30" : "border-amber-300"}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
+        {onToggle && <input type="checkbox" aria-label="เลือกใบเบิกนี้" className="mt-1 h-6 w-6 shrink-0 accent-teal-700" checked={!!selected} onChange={onToggle} />}
+        <div className="min-w-0 grow">
           <div className="text-lg font-semibold">{p.job_name}</div>
           <div className="text-xs text-slate-500">สร้างเมื่อ {p.when}</div>
         </div>

@@ -1,6 +1,6 @@
 import { db } from "@/lib/supabase";
 import { areaSiteIds, poleFreeInScope } from "@/lib/area";
-import ApprovalCard from "@/components/ApprovalCard";
+import ApprovalList from "@/components/ApprovalList";
 
 export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
@@ -40,8 +40,7 @@ export default async function Approvals() {
         <h1 className="text-2xl font-bold">รออนุมัติ</h1>
         <p className="text-sm text-slate-500">ตรวจรายการเบิก แล้วใส่รหัสอนุมัติ — เมื่ออนุมัติจะแจ้งเตือน Telegram และย้ายไปหน้าประวัติ (เสาถูกจองไว้แล้วตั้งแต่ตอนบันทึก)</p>
       </div>
-      {cards.map((c) => <ApprovalCard key={c.id} p={c} />)}
-      {cards.length === 0 && <div className="card text-slate-500">ไม่มีใบเบิกที่รออนุมัติ</div>}
+      <ApprovalList cards={cards} />
     </div>
   );
 }
