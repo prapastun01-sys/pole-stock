@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/supabase";
 import { areaCookie, isAreaId } from "@/lib/area";
+import { findDupPiles } from "@/lib/siteKey";
 
 export async function POST(req: Request) {
   const b = await req.json();
@@ -15,9 +16,10 @@ export async function POST(req: Request) {
 
   const s = db();
   // ตรวจกองที่มีอยู่แล้ว (ชื่อจุด + Zone + กอง ต้องไม่ซ้ำ) — ถ้ามีซ้ำ ไม่สร้างเลย เพื่อไม่ให้สร้างครึ่ง ๆ กลาง ๆ
-  const { data: exist } = await s.from("sites").select("pile").eq("name", name).eq("zone", zone).in("pile", piles);
-  if (exist && exist.length)
-    return NextResponse.json({ error: `มีกองนี้อยู่แล้ว: ${exist.map((x: any) => x.pile || "กองหลัก").join(", ")} (ชื่อจุด + Zone + กอง ต้องไม่ซ้ำกัน)` }, { status: 409 });
+  const { data: same } = await s.from("sites").select("id,name,zone,pile").ilike("name", name.replace(/[%_\\]/g, "\\$&"));
+  const exist = findDupPiles((same || []) as any[], name, zone, piles);
+  if (exist.length)
+    return NextResponse.json({ error: `มีกองนี้อยู่แล้ว: ${exist.join(", ")} (ชื่อจุด + Zone + กอง ต้องไม่ซ้ำกัน)` }, { status: 409 });
 
   const area_id = b.area_id || (isAreaId(areaCookie()) ? areaCookie() : null);
   const { data, error } = await s

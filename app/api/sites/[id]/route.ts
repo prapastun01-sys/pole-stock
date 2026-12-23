@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/supabase";
+import { findDupPiles } from "@/lib/siteKey";
 
 // แก้ไขจุดกองหมอน (ชื่อ / กอง / พิกัด / หมายเหตุ)
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
@@ -7,6 +8,10 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   const name = String(b.name || "").trim();
   if (!name) return NextResponse.json({ error: "กรุณากรอกชื่อจุด" }, { status: 400 });
   const num = (v: any) => (v === "" || v == null || isNaN(Number(v)) ? null : Number(v));
+
+  const { data: same } = await db().from("sites").select("id,name,zone,pile").ilike("name", name.replace(/[%_\\]/g, "\\$&"));
+  const dups = findDupPiles((same || []) as any[], name, b.zone, [String(b.pile || "").trim()], params.id);
+  if (dups.length) return NextResponse.json({ error: `มีกองนี้อยู่แล้ว: ${dups.join(", ")} (ชื่อจุด + Zone + กอง ต้องไม่ซ้ำกัน)` }, { status: 409 });
 
   const { data, error } = await db()
     .from("sites")

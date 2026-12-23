@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { findDupPiles, nextPile, splitPiles, normName, normZone } from "@/lib/siteKey";
 import { api } from "@/lib/client";
 import { useStatus } from "@/lib/status";
 
@@ -12,11 +13,19 @@ export default function Sites() {
   const [size, setSize] = useState("");
   const [msg, setMsg] = useStatus();
   const [busy, setBusy] = useState(false);
+  const [pileTouched, setPileTouched] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [d, setD] = useState<any>({ name: "", zone: "", pile: "", lat: "", lng: "", note: "", area_id: "" });
 
   const load = () => api("/api/master").then((j) => { setSites(j.sites); setSizes(j.sizes); setAreas(j.areas || []); setCurArea(j.area?.id || ""); }).catch((e) => setMsg(e.message));
   useEffect(() => { load(); }, []);
+
+  // กองที่มีอยู่แล้วใน (ชื่อจุด + Zone) เดียวกัน → เสนอเลขกองถัดไปให้อัตโนมัติ + เตือนถ้าซ้ำ
+  const sameZone = sites.filter((x) => normName(x.name) === normName(f.name) && normZone(x.zone) === normZone(f.zone));
+  const suggest = f.name.trim() ? nextPile(sites, f.name, f.zone) : "";
+  const dupNew = f.name.trim() ? findDupPiles(sites, f.name, f.zone, splitPiles(f.pile).length ? splitPiles(f.pile) : [""]) : [];
+  useEffect(() => { if (!pileTouched) setF((x) => (x.pile === suggest ? x : { ...x, pile: suggest })); /* eslint-disable-next-line */ }, [suggest, pileTouched]);
+  const dupEdit = editId ? findDupPiles(sites, d.name, d.zone, [String(d.pile || "").trim()], editId) : [];
   const names = Array.from(new Set(sites.map((x) => x.name as string))).sort((a, b) => a.localeCompare(b));
   const pileName = (x: any) => [x.zone && `Zone ${x.zone}`, x.pile].filter(Boolean).join(" / ") || "กองหลัก";
 
@@ -40,7 +49,7 @@ export default function Sites() {
     setBusy(true); setMsg("กำลังบันทึก...");
     try {
       const j = await api("/api/sites", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, area_id: f.area_id || curArea }) });
-      setF({ name: "", zone: "", pile: "", lat: "", lng: "", note: "", area_id: "" });
+      setF({ name: "", zone: "", pile: "", lat: "", lng: "", note: "", area_id: "" }); setPileTouched(false);
       setMsg(j.count > 1 ? `✅ สร้าง ${j.count} กองแล้ว` : "✅ เพิ่มจุดกองหมอนแล้ว");
       load();
     } catch (e: any) { setMsg("❌ " + e.message); }
@@ -79,8 +88,11 @@ export default function Sites() {
         <h2 className="font-semibold">เพิ่มจุดกองหมอน</h2>
         <div><label className="label">ชื่อจุด *</label><input className="input" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="เช่น ที่เช่า / อ.เมือง" list="site-names" /><datalist id="site-names">{names.map((n) => <option key={n} value={n} />)}</datalist></div>
         <div><label className="label">พื้นที่</label><select className="input" value={f.area_id || curArea} onChange={(e) => setF({ ...f, area_id: e.target.value })}><option value="">ยังไม่ระบุ</option>{areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></div>
-        <div><label className="label">Zone</label><input className="input" value={f.zone} onChange={(e) => setF({ ...f, zone: e.target.value })} placeholder="เช่น โซน A, Zone 1 (เว้นว่างได้)" /></div>
-        <div><label className="label">กอง (ถ้าจุดเดียวมีหลายกอง — คั่นด้วย , เพื่อสร้างหลายกองพร้อมกัน)</label><input className="input" value={f.pile} onChange={(e) => setF({ ...f, pile: e.target.value })} placeholder="เช่น 1, 2, 3 = สร้าง 3 กอง (เว้นว่างได้)" /></div>
+        <div><label className="label">Zone</label><input className="input" value={f.zone} list="zone-names" onChange={(e) => { setF({ ...f, zone: e.target.value }); setPileTouched(false); }} placeholder="เช่น โซน A, Zone 1 (เว้นว่างได้)" /><datalist id="zone-names">{Array.from(new Set(sites.filter((x) => normName(x.name) === normName(f.name) && x.zone).map((x) => x.zone as string))).map((z) => <option key={z} value={z} />)}</datalist></div>
+        <div><label className="label">กอง (ถ้าจุดเดียวมีหลายกอง — คั่นด้วย , เพื่อสร้างหลายกองพร้อมกัน)</label><input className={`input ${dupNew.length ? "!border-red-500 !bg-red-50" : ""}`} value={f.pile} onChange={(e) => { setPileTouched(true); setF({ ...f, pile: e.target.value }); }} placeholder="เช่น 1, 2, 3 = สร้าง 3 กอง (เว้นว่างได้)" />
+          {sameZone.length > 0 && <p className="mt-1 text-xs text-slate-500">มีกองแล้วในจุด/Zone นี้ ({sameZone.length}): {sameZone.map((x) => x.pile || "กองหลัก").join(", ")}{suggest && !pileTouched ? ` → ใส่เลขกองถัดไปให้อัตโนมัติ (${suggest})` : ""}</p>}
+          {dupNew.length > 0 && <p className="mt-1 text-sm font-medium text-red-600">❌ ซ้ำกับกองที่มีอยู่แล้ว: {dupNew.join(", ")} — บันทึกไม่ได้</p>}
+        </div>
         <div>
           <label className="label">พิกัด (วางจาก Google Maps ได้ เช่น 13.7563, 100.5018)</label>
           <input className="input" placeholder="วางพิกัดที่นี่" onChange={(e) => pasteCoord(e.target.value)} />
@@ -91,7 +103,7 @@ export default function Sites() {
         </div>
         <button type="button" className="btn-ghost" onClick={locate}>📍 ใช้ตำแหน่งปัจจุบัน (GPS)</button>
         <div><label className="label">หมายเหตุ</label><input className="input" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></div>
-        <button className="btn w-full" disabled={busy}>บันทึกจุดกอง</button>
+        <button className="btn w-full" disabled={busy || dupNew.length > 0}>บันทึกจุดกอง</button>
       </form>
 
       <section className="card">
@@ -114,8 +126,9 @@ export default function Sites() {
                       <div><label className="label">Longitude</label><input className="input" inputMode="decimal" value={d.lng} onChange={(e) => setD({ ...d, lng: e.target.value })} /></div>
                     </div>
                     <div><label className="label">หมายเหตุ</label><input className="input" value={d.note} onChange={(e) => setD({ ...d, note: e.target.value })} /></div>
+                    {dupEdit.length > 0 && <p className="text-sm font-medium text-red-600">❌ ซ้ำกับกองที่มีอยู่แล้ว: {dupEdit.join(", ")}</p>}
                     <div className="flex gap-2">
-                      <button type="button" className="btn" disabled={busy} onClick={saveEdit}>บันทึก</button>
+                      <button type="button" className="btn" disabled={busy || dupEdit.length > 0} onClick={saveEdit}>บันทึก</button>
                       <button type="button" className="btn-ghost" onClick={() => setEditId(null)}>ยกเลิก</button>
                     </div>
                   </div>
